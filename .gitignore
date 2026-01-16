@@ -1,0 +1,36 @@
+# Logs
+*.log
+npm-debug.log*
+
+# Runtime data
+*.pid
+*.seed
+*.pid.lock
+
+# Dependency directories
+node_modules/
+
+# Optional npm cache directory
+.npm
+
+# Environment variables
+.env
+.env.local
+
+# Temporary files
+*.tmp
+rename-map.json.tmp
+
+# macOS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Generated files (keep structure, ignore content)
+# rename-map.json (tracked as empty template)
+# manual-overrides.json (tracked as empty template)

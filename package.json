@@ -1,0 +1,31 @@
+{
+  "name": "torbox-webdav-proxy",
+  "version": "1.0.0",
+  "description": "Transparent WebDAV proxy for TorBox with automatic metadata-based file renaming",
+  "main": "proxy-server.js",
+  "scripts": {
+    "start": "node proxy-server.js",
+    "scan": "node scanner.js",
+    "test": "node proxy-server.js"
+  },
+  "keywords": [
+    "webdav",
+    "proxy",
+    "torbox",
+    "infuse",
+    "anime",
+    "metadata"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "anitomy-js": "^5.4.0",
+    "dotenv": "^17.2.3",
+    "express": "^4.18.2",
+    "fast-xml-parser": "^4.3.2",
+    "http-proxy-middleware": "^2.0.6"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

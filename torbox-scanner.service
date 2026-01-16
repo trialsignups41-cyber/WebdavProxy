@@ -1,0 +1,17 @@
+[Unit]
+Description=TorBox metadata scanner
+
+[Service]
+Type=oneshot
+User=torbox
+Group=torbox
+WorkingDirectory=/opt/torbox-proxy
+ExecStart=/usr/bin/node scanner.js
+
+# Environment
+EnvironmentFile=/etc/torbox-proxy/env
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=torbox-scanner
