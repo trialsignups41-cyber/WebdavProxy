@@ -181,13 +181,11 @@ async function processFile(filePath, needsReview = {}) {
     if (guessitData.season) console.log(`    🔢 Season: ${guessitData.season}`);
     if (guessitData.episode) console.log(`    🔢 Episode: ${guessitData.episode}`);
     
-    // Format filename for Infuse (nested structure with clean names)
+    // Format filename for Infuse (flat structure - all files at root)
     const virtualFilename = formatForInfuse(guessitData, filename);
     
-    // Keep file in its original folder but with clean name
-    // Extract folder path from real path
-    const folderPath = path.dirname(filePath);
-    const virtualPath = `${folderPath}/${virtualFilename}`;
+    // Place all files at root level for flat structure
+    const virtualPath = `/${virtualFilename}`;
     
     console.log(`    ✅ → ${virtualFilename}`);
     

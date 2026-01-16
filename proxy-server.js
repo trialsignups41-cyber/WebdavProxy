@@ -112,81 +112,64 @@ function getRealPath(virtualPath) {
 app.use(async (req, res, next) => {
   if (req.method !== 'PROPFIND') return next();
   
-  try {
-    // Forward request to TorBox
-    const response = await fetch(`${CONFIG.torbox.url}${req.path}`, {
-      method: 'PROPFIND',
-      headers: {
-        'Authorization': `Basic ${Buffer.from(
-          `${CONFIG.torbox.user}:${CONFIG.torbox.pass}`
-        ).toString('base64')}`,
-        'Depth': req.headers.depth || '1',
-        'Content-Type': 'application/xml'
-      }
-    });
-    
-    if (!response.ok) {
-      console.error(`TorBox PROPFIND error: ${response.status}`);
-      return res.status(response.status).send('TorBox error');
-    }
-    
-    const xmlText = await response.text();
-    const parsed = xmlParser.parse(xmlText);
-    
-    // Rewrite paths in multistatus response (handle both D: and d: prefixes)
-    const multistatus = parsed['D:multistatus'] || parsed['d:multistatus'];
-    if (multistatus && (multistatus['D:response'] || multistatus['d:response'])) {
-      let responses = multistatus['D:response'] || multistatus['d:response'];
+  // FLAT DIRECTORY: Intercept root requests and construct virtual flat listing
+  if (req.path === '/' || req.path === '') {
+    try {
+      // Build virtual flat directory listing from all mapped files
+      const responses = [];
       
-      // Ensure responses is an array
-      if (!Array.isArray(responses)) {
-        responses = [responses];
-      }
-      
-      responses.forEach(resp => {
-        const href = resp['D:href'] || resp['d:href'];
-        if (!href) return;
-        
-        const decoded = decodeURIComponent(href);
-        const mapped = getVirtualPath(decoded);
-        
-        if (mapped !== decoded) {
-          console.log(`🔍 RENAME: "${path.basename(decoded)}" → "${path.basename(mapped)}"`);
-         
-          if (resp['D:href']) {
-            resp['D:href'] = encodeURI(mapped);
-          } else {
-            resp['d:href'] = encodeURI(mapped);
-          }
-          
-          // Update displayname
-          const propstat = resp['D:propstat'] || resp['d:propstat'];
-          if (propstat) {
-            const propstatArray = Array.isArray(propstat) ? propstat : [propstat];
-            propstatArray.forEach(ps => {
-              const prop = ps['D:prop'] || ps['d:prop'];
-              if (prop) {
-                const displaynameKey = prop['D:displayname'] ? 'D:displayname' : 'd:displayname';
-                if (prop[displaynameKey]) {
-                  prop[displaynameKey] = path.basename(mapped);
-                }
-              }
-            });
-          }
+      // Add root collection response
+      responses.push({
+        'D:href': '/',
+        'D:propstat': {
+          'D:prop': {
+            'D:resourcetype': { 'D:collection': {} },
+            'D:getlastmodified': new Date().toUTCString()
+          },
+          'D:status': 'HTTP/1.1 200 OK'
         }
       });
+      
+      // Add each mapped file as a virtual file at root
+      Object.entries(renameMapCache.forward).forEach(([realPath, virtualPath]) => {
+        responses.push({
+          'D:href': encodeURI(virtualPath),
+          'D:propstat': {
+            'D:prop': {
+              'D:displayname': path.basename(virtualPath),
+              'D:resourcetype': {},
+              'D:getlastmodified': new Date().toUTCString(),
+              'D:getcontentlength': '0',  // We don't know the size without fetching
+              'D:getcontenttype': 'video/x-matroska'
+            },
+            'D:status': 'HTTP/1.1 200 OK'
+          }
+        });
+      });
+      
+      // Build and send XML response
+      const xmlData = {
+        'D:multistatus': {
+          '@_xmlns:D': 'DAV:',
+          'D:response': responses
+        }
+      };
+      const xml = xmlBuilder.build(xmlData);
+      
+      res.set('Content-Type', 'application/xml; charset=utf-8');
+      res.status(207);
+      res.send(xml);
+      return;
+      
+    } catch (error) {
+      console.error('Flat PROPFIND error:', error.message);
+      return res.status(500).send('Directory listing failed');
     }
-    
-    // Send modified XML
-    const modified = xmlBuilder.build(parsed);
-    res.set('Content-Type', 'application/xml; charset=utf-8');
-    res.status(response.status);
-    res.send(modified);
-    
-  } catch (error) {
-    console.error('PROPFIND error:', error.message);
-    res.status(500).send('Directory listing failed');
   }
+  
+  // For nested folder requests, return empty or pass through
+  // (since flat structure has no folders)
+  return next();
 });
 
 // ==================== File Request Proxy ====================
